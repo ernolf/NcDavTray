@@ -1,7 +1,7 @@
 {
   "block-unconventional-commits.yml": {
-    "hash": "e1d854cced0b0bebfb49e695dd706114fa3634c2d1af1b88f480216a21f72efb",
-    "sha": "4972f8bb33dbeef4ff141444c50ad49adf6cb93d",
+    "hash": "2322de719494281863b4efdf37b14116c22ac589fdf70a4f3958b1727c378771",
+    "sha": "db17daa413522a52f79daf7c74702096033410db",
     "source": "nextcloud"
   },
   "branch-cleanup.yml": {
@@ -25,8 +25,8 @@
     "source": "local"
   },
   "reuse.yml": {
-    "hash": "7507fa539b8cdec70a5de786fbac4e38f1e53f9df404dbfc75bb2fe7950bc010",
-    "sha": "67fdafc440e24937ece9f2f16d7f2c2df2c7efa5",
+    "hash": "277bfa7fa3226c846b69c3bd1761d7c329be844bd8d39c0504fc817bb55da131",
+    "sha": "b3248a5f6e6f881a06686f8c7f5e4ffe722b12ab",
     "source": "nextcloud"
   },
   "workflow-updater.yml": {
