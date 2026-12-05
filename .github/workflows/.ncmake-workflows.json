@@ -5,13 +5,13 @@
     "source": "nextcloud"
   },
   "branch-cleanup.yml": {
-    "hash": "621cfd0244b8b94188ec6c525093eff06b11475d5e866ead7ee11b02b589591a",
-    "sha": "0a5957bffde5b7b2e4d33f6dae5f75c982ee93e6",
+    "hash": "af73a79bc0825e2dda121d70ac97b9930d420f7a97e0282aef5b0448beca1e40",
+    "sha": "d975d25ec6aa3df0fe6337abd8c6ce887b17c86c",
     "source": "ncmake"
   },
   "lint-actions-security.yml": {
-    "hash": "946a1c4508050dcdcafce853b06352d3b3849860bb1970f9c192305c8046daf1",
-    "sha": "68d667016bbca1a53754fc86c678156f373519e4",
+    "hash": "dbe9b542fe5a265d546eb13b762d84252387dd467061614445921e827f91d26d",
+    "sha": "c85035df1790e19326da69f0fef0345e8c50f585",
     "source": "ncmake"
   },
   "ncdavtray-checks.yml": {
@@ -30,8 +30,8 @@
     "source": "nextcloud"
   },
   "workflow-updater.yml": {
-    "hash": "c13c18d97c6ed8414b23bdd3d3f18b1f22f2b3811ecddf971b4597a9512abcc7",
-    "sha": "bb3ae8b72d9e44b190683b26b9d4e03b8783bd15",
+    "hash": "1c15731b998a5595779e76596546326543ccc9e9d549f1097513284c0fcae8a5",
+    "sha": "1776813904581e87d486eca748ebc5f13f6e91de",
     "source": "ncmake"
   }
 }

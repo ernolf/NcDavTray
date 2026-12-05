@@ -61,6 +61,12 @@ concurrency:
   group: ncmake-workflow-update
   cancel-in-progress: false
 
+env:
+  # Every call of the jobs to GitHub runs through this script of ncmake, on its
+  # terms: RETRY_MAX tries, RETRY_PAUSE seconds apart. curl fetches the script
+  # on the same terms, 30 tries 10 seconds apart, whatever failed.
+  NCMAKE_RETRY: https://raw.githubusercontent.com/ernolf/ncmake/main/lib/retry.sh
+
 jobs:
   branches:
     # The scheduled/manual side: pick the branches to refresh. Skipped for the
@@ -90,6 +96,9 @@ jobs:
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
     steps:
+      - name: Fetch the retry script
+        run: curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
+
       - name: Pick the branches
         id: pick
         env:
@@ -98,14 +107,17 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.issue.number }}
         run: |
-          default=$(gh api "repos/$REPO" --jq .default_branch)
+          default=$(sh "$RUNNER_TEMP/retry.sh" gh api "repos/$REPO" --jq .default_branch)
           bases=$default
           if [ "$EVENT" = issue_comment ]; then
             # The command rebuilds the pull request it is written on, and only
             # one of the updater, pushed to this repository: on any other one
-            # nothing is picked and the comment stays unanswered here.
-            read -r head base head_repo < <(gh api "repos/$REPO/pulls/$PR" \
+            # nothing is picked and the comment stays unanswered here. The
+            # answer is assigned first, so a call that fails for good ends the
+            # step instead of reading as no pull request.
+            pr=$(sh "$RUNNER_TEMP/retry.sh" gh api "repos/$REPO/pulls/$PR" \
               --jq '"\(.head.ref) \(.base.ref) \(.head.repo.full_name)"')
+            read -r head base head_repo <<< "$pr"
             bases=
             if [ "$head_repo" = "$REPO" ]; then
               case $head in
@@ -117,8 +129,18 @@ jobs:
             # Only the lines ncmake manages workflows on: a branch without the
             # lock file has no managed workflow to refresh, and a retired line
             # whose branch is deleted is no longer listed.
-            for b in $(gh api --paginate "repos/$REPO/branches" --jq '.[].name | select(startswith("stable"))'); do
-              if gh api "repos/$REPO/contents/.github/workflows/.ncmake-workflows.json?ref=$b" --silent 2>/dev/null; then
+            branches=$(sh "$RUNNER_TEMP/retry.sh" gh api --paginate "repos/$REPO/branches" --jq '.[].name | select(startswith("stable"))')
+            # gh fails the same way on a missing lock file as on a lost
+            # connection; curl's 404 is an answer to the retry script. The
+            # token goes to curl in a file only the job can read, so it does
+            # not show in the process list.
+            headers=$(mktemp)
+            trap 'rm -f "$headers"' EXIT
+            printf 'Authorization: Bearer %s\n' "$GH_TOKEN" > "$headers"
+            for b in $branches; do
+              lock=$(sh "$RUNNER_TEMP/retry.sh" --missing-ok curl -fsSL -H @"$headers" \
+                "$GITHUB_API_URL/repos/$REPO/contents/.github/workflows/.ncmake-workflows.json?ref=$b")
+              if [ -n "$lock" ]; then
                 bases=$(printf '%s\n%s' "$bases" "$b")
               fi
             done
@@ -133,7 +155,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api --method POST \
+          sh "$RUNNER_TEMP/retry.sh" gh api --method POST \
             "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
             -f content=eyes
 
@@ -218,12 +240,16 @@ jobs:
             - `@ncmake-updater rebase` rebuilds this branch on top of the
               current base
 
+      - name: Fetch the retry script
+        if: github.event_name == 'issue_comment'
+        run: curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
+
       - name: Report the command as done
         if: github.event_name == 'issue_comment'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api --method POST \
+          sh "$RUNNER_TEMP/retry.sh" gh api --method POST \
             "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
             -f content=rocket
 
@@ -257,18 +283,30 @@ jobs:
           permission-contents: write # delete the branch
           permission-metadata: read
 
+      - name: Fetch the retry script
+        run: curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
+
       - name: Delete the merged updater branch if it is still there
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          ref="repos/${{ github.repository }}/git/refs/heads/$HEAD_REF"
           # The repository's "Automatically delete head branches" setting, or a
           # fast-clicking admin, may have removed the branch already. Only delete
           # what is still there, and tolerate it vanishing between the check and
           # the delete, so a redundant run is a quiet no-op, not a failure.
-          if gh api "$ref" >/dev/null 2>&1; then
-            gh api --method DELETE "$ref" \
+          # curl, not gh: to the retry script a 404 of curl means gone and a 422
+          # is final, where a failed gh call may be a lost connection as well.
+          # The token goes to curl in a file only the job can read, so it does
+          # not show in the process list.
+          headers=$(mktemp)
+          trap 'rm -f "$headers"' EXIT
+          printf 'Authorization: Bearer %s\n' "$GH_TOKEN" > "$headers"
+          found=$(sh "$RUNNER_TEMP/retry.sh" --missing-ok curl -fsSL -H @"$headers" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/heads/$HEAD_REF")
+          if [ -n "$found" ]; then
+            sh "$RUNNER_TEMP/retry.sh" curl -fsSL -X DELETE -H @"$headers" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/refs/heads/$HEAD_REF" \
               || echo "Branch was removed concurrently; nothing to do."
           else
             echo "Branch already deleted; nothing to do."

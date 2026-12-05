@@ -62,7 +62,9 @@ jobs:
           # so often.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
+          # curl's own retry, on the terms of the retry script of ncmake, which
+          # is not there yet: 30 tries, 10 seconds apart, whatever failed.
+          curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
           make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory dev-init
 
       - name: Run make lint-actions-security
@@ -101,7 +103,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
+          # curl's own retry, on the terms of the retry script of ncmake, which
+          # is not there yet: 30 tries, 10 seconds apart, whatever failed.
+          curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
           make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory dev-init
 
       - name: Run make lint-actions-security SARIF=
