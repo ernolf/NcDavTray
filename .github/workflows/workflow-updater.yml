@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 #
 # ncmake workflow updater: on a schedule, refreshes the ncmake-managed CI
-# workflows from their upstream templates (make workflows-update) and opens a
-# pull request when anything changed. This replaces Dependabot for the files
+# workflows from their upstream templates, adds the lint workflows whose make
+# target finds a file to check (make workflows-update) and opens a pull request
+# when anything changed. This replaces Dependabot for the files
 # under .github/workflows/. Once that pull request is merged it deletes its own
 # branch, so no stale ncmake/ci/workflow-update branch is left behind.
 #
@@ -230,7 +231,9 @@ jobs:
 
             `make workflows-update` refreshed the ncmake-managed workflows from
             their sources (the app's .ncmake/workflows/, ernolf/ncmake-workflows,
-            nextcloud/.github). Locally modified workflows are left untouched.
+            nextcloud/.github) and added the lint workflows whose make target
+            finds a file to check here. Locally modified workflows are left
+            untouched.
             Review the diff and merge.
 
             ---
