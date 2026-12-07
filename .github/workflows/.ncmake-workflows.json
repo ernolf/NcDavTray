@@ -14,6 +14,21 @@
     "sha": "c85035df1790e19326da69f0fef0345e8c50f585",
     "source": "ncmake"
   },
+  "lint-actions.yml": {
+    "hash": "3eb3f9b51012d60850709008d23eec2d1ab4c17c7589d828e3249d7a65955806",
+    "sha": "a82f52ef72740cf6134ab3cb9a4226fdf56c37c0",
+    "source": "ncmake"
+  },
+  "lint-markdown.yml": {
+    "hash": "62a43447d84e3b6810547bce9f459e9e261abbe92766121964a963515060c7c0",
+    "sha": "77db0e822a1e99ebf3db53609e05b8668f55ab18",
+    "source": "ncmake"
+  },
+  "lint-yaml.yml": {
+    "hash": "3b962c85b87e6cb8bb4a3fcac1a55cdeb843861327ebd00b8172891e64e0007d",
+    "sha": "8c0e719d3e84f9eb591c7651ce72645fd85f8988",
+    "source": "ncmake"
+  },
   "ncdavtray-checks.yml": {
     "hash": "05f19c4fee621a832987609b8cab8ab10ee64a48c10fd027b1af51d29bd10aac",
     "sha": "3999693ab2af88f5aacc91aa1edf6e0f01402f67",
@@ -30,8 +45,8 @@
     "source": "nextcloud"
   },
   "workflow-updater.yml": {
-    "hash": "1c15731b998a5595779e76596546326543ccc9e9d549f1097513284c0fcae8a5",
-    "sha": "1776813904581e87d486eca748ebc5f13f6e91de",
+    "hash": "6151b05c1f7c17431353afc15a984a5ccae7c7150bac510dc087ebe7dcf8567e",
+    "sha": "43597ad5a4ff1d3521eda857e89b976e72f36610",
     "source": "ncmake"
   }
 }
