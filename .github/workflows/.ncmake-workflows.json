@@ -20,13 +20,13 @@
     "source": "ncmake"
   },
   "lint-markdown.yml": {
-    "hash": "62a43447d84e3b6810547bce9f459e9e261abbe92766121964a963515060c7c0",
-    "sha": "77db0e822a1e99ebf3db53609e05b8668f55ab18",
+    "hash": "1d31d17578ecd56efabeef3ed7f3b150f11a6005c1190e21849dd80607962cae",
+    "sha": "32db322fe30a5fae31af330aad01de8799bae788",
     "source": "ncmake"
   },
   "lint-yaml.yml": {
-    "hash": "3b962c85b87e6cb8bb4a3fcac1a55cdeb843861327ebd00b8172891e64e0007d",
-    "sha": "8c0e719d3e84f9eb591c7651ce72645fd85f8988",
+    "hash": "670e066a1360582a3b7b9090c12bf6aa52191822220bfcb8533c130bab0c883d",
+    "sha": "32a7a13d623c4167bc089e8da68b943c747bf2f4",
     "source": "ncmake"
   },
   "ncdavtray-checks.yml": {
