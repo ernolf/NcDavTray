@@ -4,6 +4,14 @@
 # Generic Markdown linter: markdownlint-cli2 over every tracked Markdown file.
 # https://github.com/ernolf/ncmake
 #
+# The job runs make lint-markdown of the ncmake lint module, the same target a
+# maintainer runs locally, so both give the same result: the files it collects,
+# the markdownlint-cli2 version, which data/tools.json of ncmake names, and the
+# default configuration live in that module only. Tracked node_modules/ and
+# vendor/ trees are not linted. The ncmake bootstrap is fetched into the runner's
+# temp directory, so the repository needs none of its own. Only the step that
+# fetches the ncmake modules sees a token.
+#
 # A configuration of the repository root wins: a .markdownlint-cli2.* or a
 # .markdownlint.* file. Without one, markdownlint's default rules apply minus
 # those that GitHub Markdown routinely breaks on purpose: unwrapped prose
@@ -14,8 +22,10 @@
 # under another parent (MD024 siblings_only), as a changelog repeats its
 # sections in every release.
 #
-# A repository without Markdown files passes instead of failing, so the
-# workflow can be installed anywhere without becoming a permanent red cross.
+# Every error fails the job. A repository without Markdown files passes instead
+# of failing, so the workflow can be installed anywhere without becoming a
+# permanent red cross. The job keeps the name markdownlint, which a branch
+# protection names as its required check. The report goes to the job summary.
 
 name: Lint Markdown
 
@@ -32,7 +42,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MARKDOWNLINT_CLI2_VERSION: 0.24.0
+  NCMAKE_BOOTSTRAP: https://raw.githubusercontent.com/ernolf/ncmake/main/bootstrap/GNUmakefile
 
 jobs:
   markdownlint:
@@ -44,65 +54,32 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Collect Markdown files
-        id: collect
+      - name: Fetch ncmake
+        env:
+          # make dev-init lists the ncmake modules through the GitHub API, which
+          # answers an anonymous call from a shared hosted runner with 403 every
+          # so often.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          list="$RUNNER_TEMP/markdown-files"
-          # Tracked files only: a checkout carries nothing else worth linting,
-          # and git handles names with spaces through the NUL separator. A
-          # tracked dependency tree is not this repository's text.
-          git ls-files -z -- '*.md' ':!:node_modules/**' ':!:**/node_modules/**' ':!:vendor/**' ':!:**/vendor/**' \
-            | tr '\0' '\n' > "$list"
-          count="$(wc -l < "$list")"
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "Markdown files found: $count"
-          cat "$list"
+          # curl's own retry, on the terms of the retry script of ncmake, which
+          # is not there yet: 30 tries, 10 seconds apart, whatever failed.
+          curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
+          make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory dev-init
 
-      - name: Set up Node
-        if: steps.collect.outputs.count != '0'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: lts/*
-
-      - name: Install markdownlint-cli2
-        if: steps.collect.outputs.count != '0'
+      - name: Run make lint-markdown
         run: |
-          tools="$RUNNER_TEMP/lint-markdown"
-          npm install --prefix "$tools" --no-audit --no-fund --no-package-lock \
-            "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION"
-          cat > "$tools/.markdownlint-cli2.jsonc" <<'EOF'
+          out="$RUNNER_TEMP/lint-markdown.txt"
+          rc=0
+          make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory lint-markdown > "$out" || rc=$?
+          cat "$out"
           {
-            "config": {
-              "default": true,
-              "MD013": false,
-              "MD024": { "siblings_only": true },
-              "MD028": false,
-              "MD033": false,
-              "MD041": false,
-              "MD051": false,
-              "MD060": false
-            }
-          }
-          EOF
-
-      - name: Run markdownlint
-        if: steps.collect.outputs.count != '0'
-        run: |
-          tools="$RUNNER_TEMP/lint-markdown"
-          config=(--config "$tools/.markdownlint-cli2.jsonc")
-          for f in .markdownlint-cli2.jsonc .markdownlint-cli2.yaml .markdownlint-cli2.cjs .markdownlint-cli2.mjs \
-                   .markdownlint.jsonc .markdownlint.json .markdownlint.yaml .markdownlint.yml \
-                   .markdownlint.cjs .markdownlint.mjs; do
-            if test -f "$f"; then
-              echo "Using the repository configuration $f"
-              config=()
-              break
-            fi
-          done
-          # Everything after -- is a literal path, not a glob.
-          mapfile -t files < "$RUNNER_TEMP/markdown-files"
-          "$tools/node_modules/.bin/markdownlint-cli2" "${config[@]}" -- "${files[@]}"
-
-      - name: Nothing to check
-        if: steps.collect.outputs.count == '0'
-        run: echo "No Markdown files in this repository; nothing to check."
+            echo '## lint-markdown'
+            echo
+            echo '```text'
+            cat "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if test "$rc" != 0; then
+            echo "::error::make lint-markdown failed: an error of markdownlint-cli2, or a run that could not be carried out."
+            exit 1
+          fi

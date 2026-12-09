@@ -4,6 +4,13 @@
 # Generic YAML linter: yamllint over every tracked YAML file.
 # https://github.com/ernolf/ncmake
 #
+# The job runs make lint-yaml of the ncmake lint module, the same target a
+# maintainer runs locally, so both give the same result: the files it collects,
+# the yamllint version, which data/tools.json of ncmake names, and the default
+# configuration live in that module only. The ncmake bootstrap is fetched into
+# the runner's temp directory, so the repository needs none of its own. Only the
+# step that fetches the ncmake modules sees a token.
+#
 # A configuration of the repository (.yamllint, .yamllint.yaml or .yamllint.yml)
 # wins. Without one, yamllint's default set applies with three changes that
 # every repository with GitHub workflows needs: the `on:` key is not a truthy
@@ -11,8 +18,11 @@
 # yamllint reads that set from YAMLLINT_CONFIG_FILE, which it consults only
 # when the repository has no configuration of its own.
 #
-# A repository without YAML files passes instead of failing, so the workflow
-# can be installed anywhere without becoming a permanent red cross.
+# Every error fails the job, and so does a warning when the configuration sets
+# strict. A repository without YAML files passes instead of failing, so the
+# workflow can be installed anywhere without becoming a permanent red cross. The
+# job keeps the name yamllint, which a branch protection names as its required
+# check. The report goes to the job summary.
 
 name: Lint YAML
 
@@ -29,7 +39,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  YAMLLINT_VERSION: 1.38.0
+  NCMAKE_BOOTSTRAP: https://raw.githubusercontent.com/ernolf/ncmake/main/bootstrap/GNUmakefile
 
 jobs:
   yamllint:
@@ -41,45 +51,32 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Collect YAML files
-        id: collect
+      - name: Fetch ncmake
+        env:
+          # make dev-init lists the ncmake modules through the GitHub API, which
+          # answers an anonymous call from a shared hosted runner with 403 every
+          # so often.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          list="$RUNNER_TEMP/yaml-files"
-          # Tracked files only: a checkout carries nothing else worth linting,
-          # and git handles names with spaces through the NUL separator.
-          git ls-files -z -- '*.yml' '*.yaml' | tr '\0' '\n' > "$list"
-          count="$(wc -l < "$list")"
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "YAML files found: $count"
-          cat "$list"
+          # curl's own retry, on the terms of the retry script of ncmake, which
+          # is not there yet: 30 tries, 10 seconds apart, whatever failed.
+          curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
+          make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory dev-init
 
-      - name: Install yamllint
-        if: steps.collect.outputs.count != '0'
-        run: pipx install "yamllint==$YAMLLINT_VERSION"
-
-      - name: Run yamllint
-        if: steps.collect.outputs.count != '0'
+      - name: Run make lint-yaml
         run: |
-          for f in .yamllint .yamllint.yaml .yamllint.yml; do
-            if test -f "$f"; then
-              echo "Using the repository configuration $f"
-              break
-            fi
-          done
-          cat > "$RUNNER_TEMP/yamllint.yml" <<'EOF'
-          extends: default
-          rules:
-            truthy:
-              allowed-values: ['true', 'false']
-              check-keys: false
-            line-length: disable
-            document-start: disable
-          EOF
-          # Files passed by name still honour the ignore list of a configuration,
-          # and yamllint annotates its findings on its own when run in Actions.
-          YAMLLINT_CONFIG_FILE="$RUNNER_TEMP/yamllint.yml" \
-            xargs -r -d '\n' -a "$RUNNER_TEMP/yaml-files" yamllint
-
-      - name: Nothing to check
-        if: steps.collect.outputs.count == '0'
-        run: echo "No YAML files in this repository; nothing to check."
+          out="$RUNNER_TEMP/lint-yaml.txt"
+          rc=0
+          make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory lint-yaml > "$out" || rc=$?
+          cat "$out"
+          {
+            echo '## lint-yaml'
+            echo
+            echo '```text'
+            cat "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if test "$rc" != 0; then
+            echo "::error::make lint-yaml failed: an error of yamllint, a warning under strict, or a run that could not be carried out."
+            exit 1
+          fi
