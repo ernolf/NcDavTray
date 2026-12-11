@@ -40,8 +40,8 @@
     "source": "local"
   },
   "reuse.yml": {
-    "hash": "277bfa7fa3226c846b69c3bd1761d7c329be844bd8d39c0504fc817bb55da131",
-    "sha": "b3248a5f6e6f881a06686f8c7f5e4ffe722b12ab",
+    "hash": "25d154aa8fa0f8834f8daad2e15ada247096e2d117d89e866df5d32eab490cbd",
+    "sha": "1860c3ce87f07cecf8c995df92f5eab7ef551ca9",
     "source": "nextcloud"
   },
   "workflow-updater.yml": {
