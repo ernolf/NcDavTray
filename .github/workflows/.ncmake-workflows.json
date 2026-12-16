@@ -20,8 +20,8 @@
     "source": "ncmake"
   },
   "lint-markdown.yml": {
-    "hash": "1d31d17578ecd56efabeef3ed7f3b150f11a6005c1190e21849dd80607962cae",
-    "sha": "32db322fe30a5fae31af330aad01de8799bae788",
+    "hash": "1e1ae41235690f800a86f24891b4d514d87b87f5ce5d1e7579df0ec8a0e88ce9",
+    "sha": "b177be4b0ccda4913858a0c6070f44f2e81ec3da",
     "source": "ncmake"
   },
   "lint-yaml.yml": {

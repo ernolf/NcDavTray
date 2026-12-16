@@ -1,16 +1,20 @@
 # SPDX-FileCopyrightText: 2026 [ernolf] Raphael Gradenwitz <raphael.gradenwitz@googlemail.com>
 # SPDX-License-Identifier: MIT
 #
-# Generic Markdown linter: markdownlint-cli2 over every tracked Markdown file.
+# Generic Markdown linter: markdownlint-cli2 over every tracked Markdown file
+# except the files for coding agents, which lint-agents checks.
 # https://github.com/ernolf/ncmake
 #
 # The job runs make lint-markdown of the ncmake lint module, the same target a
 # maintainer runs locally, so both give the same result: the files it collects,
 # the markdownlint-cli2 version, which data/tools.json of ncmake names, and the
 # default configuration live in that module only. Tracked node_modules/ and
-# vendor/ trees are not linted. The ncmake bootstrap is fetched into the runner's
-# temp directory, so the repository needs none of its own. Only the step that
-# fetches the ncmake modules sees a token.
+# vendor/ trees are not linted, nor are the files for coding agents (AGENTS.md,
+# CLAUDE.md, GEMINI.md, the rules of Copilot, Windsurf, Cline and Kiro,
+# .agents/, .claude/ and the skills), which the workflow lint-agents checks by
+# rules of their own. The ncmake bootstrap is fetched
+# into the runner's temp directory, so the repository needs none of its own.
+# Only the step that fetches the ncmake modules sees a token.
 #
 # A configuration of the repository root wins: a .markdownlint-cli2.* or a
 # .markdownlint.* file. Without one, markdownlint's default rules apply minus
