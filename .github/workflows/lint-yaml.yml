@@ -39,6 +39,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Every network call of the jobs runs through the retry script of ncmake, on
+  # its terms: RETRY_MAX tries, 1, 2 and 5 seconds apart, then RETRY_PAUSE
+  # seconds. The script and the ncmake bootstrap are fetched with curl's own
+  # retry: RETRY_MAX tries within RETRY_MAX_TIME seconds, the pause doubling
+  # from one second, whatever failed. Each can be set as an Actions variable.
+  RETRY_MAX: ${{ vars.RETRY_MAX || 30 }}
+  RETRY_PAUSE: ${{ vars.RETRY_PAUSE || 10 }}
+  RETRY_MAX_TIME: ${{ vars.RETRY_MAX_TIME || 600 }}
   NCMAKE_BOOTSTRAP: https://raw.githubusercontent.com/ernolf/ncmake/main/bootstrap/GNUmakefile
 
 jobs:
@@ -58,9 +66,8 @@ jobs:
           # so often.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # curl's own retry, on the terms of the retry script of ncmake, which
-          # is not there yet: 30 tries, 10 seconds apart, whatever failed.
-          curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
+          # curl's own retry: the retry script of ncmake is not there yet.
+          curl -fsSL --retry "$((RETRY_MAX - 1))" --retry-max-time "$RETRY_MAX_TIME" --retry-all-errors -o "$RUNNER_TEMP/ncmake-bootstrap.mk" "$NCMAKE_BOOTSTRAP"
           make -f "$RUNNER_TEMP/ncmake-bootstrap.mk" --no-print-directory dev-init
 
       - name: Run make lint-yaml

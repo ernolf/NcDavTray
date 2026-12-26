@@ -5,28 +5,28 @@
     "source": "nextcloud"
   },
   "branch-cleanup.yml": {
-    "hash": "af73a79bc0825e2dda121d70ac97b9930d420f7a97e0282aef5b0448beca1e40",
-    "sha": "d975d25ec6aa3df0fe6337abd8c6ce887b17c86c",
+    "hash": "9e502b05c2200ba4f7ce133a4ca7a7c39ae40b90afb11156f396f57bf987469f",
+    "sha": "c9d5dddd522650a307f931567018b4eb34d4deb8",
     "source": "ncmake"
   },
   "lint-actions-security.yml": {
-    "hash": "dbe9b542fe5a265d546eb13b762d84252387dd467061614445921e827f91d26d",
-    "sha": "c85035df1790e19326da69f0fef0345e8c50f585",
+    "hash": "e1da05e0932f20de2f36aa6ccc72545c562a5277236eef3f52a92feb3ff41631",
+    "sha": "a98753fa1f799521ec6c3a1ef5d19af06fb4f4b3",
     "source": "ncmake"
   },
   "lint-actions.yml": {
-    "hash": "3eb3f9b51012d60850709008d23eec2d1ab4c17c7589d828e3249d7a65955806",
-    "sha": "a82f52ef72740cf6134ab3cb9a4226fdf56c37c0",
+    "hash": "1bc09bd2ee2677982dd5776dbb1e796d2228e1d5c1faac0e8040c62cb704a85b",
+    "sha": "afd9e5c926d00c7111f47eab6eb6efe7282d733f",
     "source": "ncmake"
   },
   "lint-markdown.yml": {
-    "hash": "1e1ae41235690f800a86f24891b4d514d87b87f5ce5d1e7579df0ec8a0e88ce9",
-    "sha": "b177be4b0ccda4913858a0c6070f44f2e81ec3da",
+    "hash": "ccd7f92511237ea0e045330eb9c0686ef98571aee7c1e082961aa8b94af9b854",
+    "sha": "d09f29f54b7edd9c3205f8e850cab7c9dbb0cc29",
     "source": "ncmake"
   },
   "lint-yaml.yml": {
-    "hash": "670e066a1360582a3b7b9090c12bf6aa52191822220bfcb8533c130bab0c883d",
-    "sha": "32a7a13d623c4167bc089e8da68b943c747bf2f4",
+    "hash": "cd1cbdd06c641d87366945cff7853ca3f14386d4778830863073315dd14ccc67",
+    "sha": "62078644e45e3f6a21fc398e5383df9079136f67",
     "source": "ncmake"
   },
   "ncdavtray-checks.yml": {
@@ -45,8 +45,8 @@
     "source": "nextcloud"
   },
   "workflow-updater.yml": {
-    "hash": "6151b05c1f7c17431353afc15a984a5ccae7c7150bac510dc087ebe7dcf8567e",
-    "sha": "43597ad5a4ff1d3521eda857e89b976e72f36610",
+    "hash": "024d5049df2dea59d8971b91faf7545ff3795a03b8a95617f4374bbe6403c316",
+    "sha": "e31c4e6e1ec0368c2d48f9e12d73ccdfe35213ce",
     "source": "ncmake"
   }
 }
