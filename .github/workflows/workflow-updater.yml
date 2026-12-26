@@ -3,8 +3,9 @@
 #
 # ncmake workflow updater: on a schedule, refreshes the ncmake-managed CI
 # workflows from their upstream templates, adds the lint workflows whose make
-# target finds a file to check (make workflows-update) and opens a pull request
-# when anything changed. This replaces Dependabot for the files
+# target finds a file to check (make workflows-update), brings the committed
+# ncmake bootstrap stub to the one of ncmake main and opens a pull request when
+# anything changed. This replaces Dependabot for the files
 # under .github/workflows/. Once that pull request is merged it deletes its own
 # branch, so no stale ncmake/ci/workflow-update branch is left behind.
 #
@@ -63,9 +64,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Every call of the jobs to GitHub runs through this script of ncmake, on its
-  # terms: RETRY_MAX tries, RETRY_PAUSE seconds apart. curl fetches the script
-  # on the same terms, 30 tries 10 seconds apart, whatever failed.
+  # Every network call of the jobs runs through the retry script of ncmake, on
+  # its terms: RETRY_MAX tries, 1, 2 and 5 seconds apart, then RETRY_PAUSE
+  # seconds. The script and the ncmake bootstrap are fetched with curl's own
+  # retry: RETRY_MAX tries within RETRY_MAX_TIME seconds, the pause doubling
+  # from one second, whatever failed. Each can be set as an Actions variable.
+  RETRY_MAX: ${{ vars.RETRY_MAX || 30 }}
+  RETRY_PAUSE: ${{ vars.RETRY_PAUSE || 10 }}
+  RETRY_MAX_TIME: ${{ vars.RETRY_MAX_TIME || 600 }}
   NCMAKE_RETRY: https://raw.githubusercontent.com/ernolf/ncmake/main/lib/retry.sh
 
 jobs:
@@ -98,7 +104,7 @@ jobs:
       matrix: ${{ steps.pick.outputs.matrix }}
     steps:
       - name: Fetch the retry script
-        run: curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
+        run: curl -fsSL --retry "$((RETRY_MAX - 1))" --retry-max-time "$RETRY_MAX_TIME" --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
 
       - name: Pick the branches
         id: pick
@@ -161,7 +167,8 @@ jobs:
             -f content=eyes
 
   update:
-    # Refresh the workflows of one branch and open the pull request against it.
+    # Refresh the workflows and the stub of one branch and open the pull request
+    # against it.
     needs: branches
     # A command on a pull request that is not the updater's picks no branch.
     if: needs.branches.outputs.matrix != '[]'
@@ -197,9 +204,40 @@ jobs:
           ref: ${{ matrix.base }}
           persist-credentials: false
 
+      # Ahead of the first make, which then runs on the stub the pull request
+      # brings.
+      - name: Refresh the ncmake bootstrap stub from upstream
+        id: stub
+        env:
+          STUB: https://raw.githubusercontent.com/ernolf/ncmake/main/bootstrap/GNUmakefile
+        run: |
+          # make reads the first of these names it finds. The stub keeps the name
+          # it is committed under.
+          for file in GNUmakefile makefile Makefile; do
+            [ ! -f "$file" ] || break
+          done
+          # Only a file that is the stub and nothing else is replaced, never a
+          # full copy of the Makefile or a stub with lines of the repository.
+          # NCMAKE_REF is the one line a repository may change, to pin a tag, so
+          # it is carried over.
+          own='^(#|[[:space:]]*$|NCMAKE(_REF|_DIR)?[[:space:]]*[?:]?=|\$\((if|error) |ifeq .*\$\(NCMAKE\)|endif$|include \$\(NCMAKE\)$)'
+          ref=$(grep -sm1 '^NCMAKE_REF' "$file" || true)
+          if [ -z "$ref" ] || ! grep -q '^# ncmake bootstrap - ' "$file" || grep -qvE "$own" "$file"; then
+            echo "$file is not the unchanged ncmake bootstrap stub; left as it is."
+            exit 0
+          fi
+          curl -fsSL --retry "$((RETRY_MAX - 1))" --retry-max-time "$RETRY_MAX_TIME" --retry-all-errors -o "$RUNNER_TEMP/stub" "$STUB"
+          REF=$ref awk '/^NCMAKE_REF/ { $0 = ENVIRON["REF"] } { print }' "$RUNNER_TEMP/stub" > "$file"
+          if git diff --quiet -- "$file"; then
+            echo "$file is current."
+          else
+            echo "file=$file" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Refresh managed workflows from upstream
         id: refresh
         env:
+          STUB_FILE: ${{ steps.stub.outputs.file }}
           # 'make dev-init' lists the ncmake modules through the GitHub API, and
           # an anonymous call gets 60 requests per hour counted per source IP --
           # shared by every job on a hosted runner, so it answers 403 every so
@@ -212,7 +250,12 @@ jobs:
           # updated workflow names. create-pull-request stages add-paths with one
           # git add, which stages nothing when a path does not exist, so
           # LICENSES/ is named only where it does.
-          echo "paths=.github/workflows/$(test ! -d LICENSES || echo ,LICENSES/)" >> "$GITHUB_OUTPUT"
+          title='ci: update managed CI workflows from upstream'
+          if [ -n "$STUB_FILE" ] && [ -z "$(git status --porcelain -- .github/workflows LICENSES)" ]; then
+            title='ci: update the ncmake bootstrap stub from upstream'
+          fi
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "paths=.github/workflows/$(test ! -d LICENSES || echo ,LICENSES/)${STUB_FILE:+,$STUB_FILE}" >> "$GITHUB_OUTPUT"
 
       - name: Open pull request
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
@@ -224,8 +267,8 @@ jobs:
           branch: ${{ matrix.branch }}
           delete-branch: true
           add-paths: ${{ steps.refresh.outputs.paths }}
-          title: 'ci: update managed CI workflows from upstream'
-          commit-message: 'ci: update managed CI workflows from upstream'
+          title: ${{ steps.refresh.outputs.title }}
+          commit-message: ${{ steps.refresh.outputs.title }}
           body: |
             Automated by the ncmake workflow updater.
 
@@ -233,7 +276,8 @@ jobs:
             their sources (the app's .ncmake/workflows/, ernolf/ncmake-workflows,
             nextcloud/.github) and added the lint workflows whose make target
             finds a file to check here. Locally modified workflows are left
-            untouched.
+            untouched. The ncmake bootstrap stub is brought to the one of ncmake
+            main, with its `NCMAKE_REF` line kept.
             Review the diff and merge.
 
             ---
@@ -245,7 +289,7 @@ jobs:
 
       - name: Fetch the retry script
         if: github.event_name == 'issue_comment'
-        run: curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
+        run: curl -fsSL --retry "$((RETRY_MAX - 1))" --retry-max-time "$RETRY_MAX_TIME" --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
 
       - name: Report the command as done
         if: github.event_name == 'issue_comment'
@@ -287,7 +331,7 @@ jobs:
           permission-metadata: read
 
       - name: Fetch the retry script
-        run: curl -fsSL --retry 29 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
+        run: curl -fsSL --retry "$((RETRY_MAX - 1))" --retry-max-time "$RETRY_MAX_TIME" --retry-all-errors -o "$RUNNER_TEMP/retry.sh" "$NCMAKE_RETRY"
 
       - name: Delete the merged updater branch if it is still there
         env:
